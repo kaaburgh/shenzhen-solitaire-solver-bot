@@ -1,0 +1,29 @@
+name: Research benchmarks
+on:
+  pull_request:
+    paths:
+      - 'experiments/**'
+      - '.github/workflows/research-benchmarks.yml'
+permissions:
+  contents: read
+jobs:
+  vision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -e .
+      - run: python experiments/colour_benchmark.py
+  solver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -e .
+      - run: python experiments/solver_benchmark.py --seeds 12 --pressure 5 --budget 15 --profile
