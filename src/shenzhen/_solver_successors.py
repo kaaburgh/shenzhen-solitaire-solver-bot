@@ -277,6 +277,8 @@ def _proof_free_key_with(
 def proof_successor_keys_from_key(
     parent_key: tuple,
     run_cache: dict[tuple[int, ...], int] | None = None,
+    *,
+    _packed_columns: bool = False,
 ) -> Iterator[tuple | None]:
     """Yield exact non-collapse child keys; None means a collapse is legal.
 
@@ -350,8 +352,12 @@ def proof_successor_keys_from_key(
             decoded_free = tuple(
                 None if cell == NUM_CARD_IDS else cell for cell in free
             )
-            decoded_state = State(columns, decoded_free, foundations, flower)
-        return _fully_prepare_generated_move(decoded_state, move)[0]
+            decoded_columns = tuple(map(tuple, columns)) if _packed_columns else columns
+            decoded_state = State(decoded_columns, decoded_free, foundations, flower)
+        key = _fully_prepare_generated_move(decoded_state, move)[0]
+        if _packed_columns:
+            return (*map(bytes, key[:8]), *key[8:])
+        return key
 
     for src in foundation_columns:
         source = columns[src]
@@ -435,7 +441,7 @@ def proof_successor_keys_from_key(
                 yield fallback_key(Move("ft", slot, dst))
                 continue
             new_columns = list(columns)
-            new_columns[dst] = target + (cell,)
+            new_columns[dst] = target + (bytes((cell,)) if _packed_columns else (cell,))
             new_free = _proof_free_key_with(free, slot, NUM_CARD_IDS)
             yield (*sorted(new_columns), *new_free, *foundations, flower)
 
