@@ -60,7 +60,7 @@ def colour_evidence(image):
         np.maximum(black - 5, 0).sum(),
     ], dtype=float)
     evidence = strengths / max(float(strengths.sum()), 1e-9)
-    return {GREEN: red * 0 - green, RED: -red}, evidence
+    return {GREEN: -green, RED: -red}, evidence
 
 
 def alternative(image, bank, variant):
@@ -95,14 +95,17 @@ def alternative(image, bank, variant):
     return Guess(card, best, best-runner, colour, tuple((c, s) for s, c in scores), certain)
 
 
-def run(variant, width, quality):
-    bank = TemplateBank.load(DEFAULT_BANK)
+def run(variant, width, quality, *, bank=None, cases=None, classifier=None):
+    if bank is None:
+        bank = TemplateBank.load(DEFAULT_BANK)
+    if cases is None:
+        cases = fixtures(FIXTURES)
     counts = Counter()
     confusions = Counter()
     events = []
     durations = []
     r5_diagnostics = []
-    for name, image_path, labels_path in fixtures(FIXTURES):
+    for name, image_path, labels_path in cases:
         image = cv2.imread(str(image_path))
         if image is None:
             raise RuntimeError(f"unreadable fixture {image_path}")
@@ -119,9 +122,9 @@ def run(variant, width, quality):
         counts["slots"] += len(truth)
         started = time.perf_counter()
         try:
-            fn = classify if variant == "baseline" else (
+            fn = classifier or (classify if variant == "baseline" else (
                 lambda image, bank: alternative(image, bank, variant)
-            )
+            ))
             with patch.object(RECOGNIZE, "classify", fn):
                 result = recognize(image, bank)
         except (RecognitionError, LayoutError) as exc:
