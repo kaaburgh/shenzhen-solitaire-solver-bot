@@ -274,15 +274,22 @@ def _proof_free_key_with(
     return a, b, c
 
 
+def _pack_proof_key(key: tuple) -> tuple:
+    """Same canonical order and identity, with compact bytes columns."""
+    return (*map(bytes, key[:8]), *key[8:])
+
+
 def proof_successor_keys_from_key(
     parent_key: tuple,
-    run_cache: dict[tuple[int, ...], int] | None = None,
+    run_cache: dict[bytes, int] | None = None,
 ) -> Iterator[tuple | None]:
     """Yield exact non-collapse child keys; None means a collapse is legal.
 
-    This is the proof-only hot path. It consumes the canonical search key
-    directly, avoids Move/State construction for stable children, and falls
-    back to the general prepared path only when automatic resolution can run.
+    This is the proof-only hot path. It consumes a packed canonical search
+    key (bytes columns), avoids Move/State construction for stable children,
+    and falls back to the general prepared path only when automatic resolution
+    can run. All card IDs in tableau columns fit in a byte; bytes sort in the
+    same lexicographic order as the corresponding tuples of nonnegative IDs.
     """
     columns = parent_key[:8]
     free = parent_key[8:11]
@@ -350,8 +357,9 @@ def proof_successor_keys_from_key(
             decoded_free = tuple(
                 None if cell == NUM_CARD_IDS else cell for cell in free
             )
-            decoded_state = State(columns, decoded_free, foundations, flower)
-        return _fully_prepare_generated_move(decoded_state, move)[0]
+            decoded_columns = tuple(map(tuple, columns))
+            decoded_state = State(decoded_columns, decoded_free, foundations, flower)
+        return _pack_proof_key(_fully_prepare_generated_move(decoded_state, move)[0])
 
     for src in foundation_columns:
         source = columns[src]
@@ -435,7 +443,7 @@ def proof_successor_keys_from_key(
                 yield fallback_key(Move("ft", slot, dst))
                 continue
             new_columns = list(columns)
-            new_columns[dst] = target + (cell,)
+            new_columns[dst] = target + bytes((cell,))
             new_free = _proof_free_key_with(free, slot, NUM_CARD_IDS)
             yield (*sorted(new_columns), *new_free, *foundations, flower)
 

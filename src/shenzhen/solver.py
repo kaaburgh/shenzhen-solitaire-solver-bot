@@ -20,6 +20,7 @@ from enum import StrEnum
 
 from ._solver_successors import (
     _materialize_prepared,
+    _pack_proof_key,
     _search_key_parts,
     prepared_successors_from_settled,
     proof_successor_keys_from_key,
@@ -169,10 +170,12 @@ def _dragon_collapse_reachable(
     none is, and None means this side search hit its own node/time budget and
     therefore proves nothing.
     """
-    start_key = _search_key(state)
+    # Proof needs no physical column indices or move history. Bytes preserve
+    # canonical ordering and cache their hash, unlike nested tuples.
+    start_key = _pack_proof_key(_search_key(state))
     seen = {start_key}
     stack = [start_key]
-    run_cache: dict[tuple[int, ...], int] = {}
+    run_cache: dict[bytes, int] = {}
     nodes = 0
 
     while stack:
