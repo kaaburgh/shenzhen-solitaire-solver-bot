@@ -41,6 +41,16 @@
 # canonical parent key. Stable children avoid Move and State construction;
 # the rare automatic-resolution cases fall back to the general prepared path.
 
+#
+# Direct bytes-column proof experiment (2026-12-07; research PR #40,
+# GitHub Actions run 47768359226, job 146458655420, CPython 3.12):
+#   tuple median: 3.883357 s, 119856 KiB max RSS
+#   bytes median: 3.380316 s, 99888 KiB max RSS
+#   delta: -13.0% wall, -16.7% peak RSS; three isolated processes per mode.
+#   All six: UNSOLVABLE, exactly 287972 nodes. Exact ordered successor
+#   equality checked on 1177 reachable positions. The ordinary A* path
+#   was unchanged. No conversion of stable successor tuple keys per edge.
+
 free: . DB DB
 flower: 1
 foundations: 1 1 1

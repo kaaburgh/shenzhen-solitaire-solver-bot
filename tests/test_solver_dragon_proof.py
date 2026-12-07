@@ -1,8 +1,10 @@
 import random
 import time
+from pathlib import Path
 
 import shenzhen.solver as solver_mod
 from shenzhen._solver_successors import (
+    _pack_proof_key,
     prepared_successors_from_settled,
     proof_successor_keys_from_key,
 )
@@ -14,6 +16,7 @@ from shenzhen.solver import (
     _has_storage_pressure_for_dragon_proof,
     _search_key,
 )
+from shenzhen.textio import parse_board
 
 
 def test_dragon_collapse_probe_finds_an_immediately_available_collapse():
@@ -81,16 +84,24 @@ def test_storage_pressure_trigger_requires_matching_free_dragons():
 def test_proof_successor_keys_match_general_successors_on_settled_walks():
     rng = random.Random(0)
 
-    for seed in range(20):
+    for seed in range(50):
         state = deal(seed)
-        for _ in range(20):
+        for _ in range(35):
             key = _search_key(state)
             general = list(prepared_successors_from_settled(state, key))
             expected_keys = {child_key for move, child_key, _, _, _ in general if move.kind != "dr"}
             expected_collapse = any(move.kind == "dr" for move, _, _, _, _ in general)
 
-            proof = list(proof_successor_keys_from_key(key))
-            assert {child_key for child_key in proof if child_key is not None} == expected_keys
+            packed = _pack_proof_key(key)
+            assert all(isinstance(col, bytes) for col in packed[:8])
+            assert (*map(tuple, packed[:8]), *packed[8:]) == key
+            proof = list(proof_successor_keys_from_key(packed))
+            decoded = {
+                (*map(tuple, child[:8]), *child[8:])
+                for child in proof
+                if child is not None
+            }
+            assert decoded == expected_keys
             assert (None in proof) is expected_collapse
 
             moves = legal_moves(state)
@@ -100,6 +111,16 @@ def test_proof_successor_keys_match_general_successors_on_settled_walks():
             if state.is_won:
                 break
 
+
+
+def test_production_dragon_deadlock_keeps_exact_node_count():
+    fixture = Path(__file__).parent / "solver_cases" / "hard_dragon_deadlock.txt"
+    state = parse_board(fixture.read_text(encoding="utf-8"))
+    reachable, nodes = _dragon_collapse_reachable(
+        state, max_nodes=300_000, deadline=time.monotonic() + 120
+    )
+    assert reachable is False
+    assert nodes == 287_972
 
 
 def _trigger_state() -> State:
